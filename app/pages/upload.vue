@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { VIDEO_ACCEPT } from '~~/shared/utils/videoExt'
 
-// Admin-only uploader. Pick a destination folder, drop files, watch them go.
+// Uploader page (admins + allowlist, see canUploadVideos). Pick a destination folder, drop files, watch them go.
 //
 // The bytes go browser -> S3 directly (presigned multipart, see
 // useVideoUpload). Nothing here streams through Nitro: the site sits behind a
@@ -11,9 +11,9 @@ import { VIDEO_ACCEPT } from '~~/shared/utils/videoExt'
 // The queue lives at module scope in the composable, so leaving this page does
 // not cancel an upload in flight — coming back shows it where it left off.
 const { user } = useUserSession()
-const canUpload = computed(() => isAdmin(user.value?.roleIds))
+const canUpload = computed(() => canUploadVideos(user.value))
 if (!canUpload.value) {
-  throw createError({ statusCode: 403, statusMessage: 'Acceso restringido a administradores' })
+  throw createError({ statusCode: 403, statusMessage: 'No tienes permiso para subir videos' })
 }
 
 useSeoMeta({ title: 'Subir videos' })

@@ -150,7 +150,7 @@ Staff roles (admin/mod/coach — `isContentManager` in `shared/utils/tier.ts`) g
 - **Move** — `POST /api/admin/videos/move` (`{ key, destPrefix }`): moves a video to another S3 folder via copy → verify → re-key MongoDB → delete original (never deletes before the copy is verified; uses multipart copy above S3's 5 GB single-copy limit). The thumbnail moves with it and the Lambda regenerates it anyway.
 - **Folder tree** — `GET /api/admin/folders`: flat list of every folder prefix, feeds the destination pickers (`app/components/FolderPicker.vue`, used by the move modal and the uploader) and the admin panel's folder tree.
 - **Access rules** — `GET`/`PUT /api/admin/access` + the `/admin` page (`app/pages/admin.vue`): per-tier time windows and per-folder Alpha/Delta visibility (see Access Control Model).
-- **Upload** — the `/upload` page (`app/pages/upload.vue`). **Admin-only** (`requireAdmin`, matched on Discord role ID), stricter than the rest of this list because it writes new objects to the bucket.
+- **Upload** — the `/upload` page (`app/pages/upload.vue`). Gated by `requireUploader` / `canUploadVideos`: every admin (Discord role ID) plus the Discord user IDs in `EXTRA_UPLOADER_IDS` (`shared/utils/tier.ts`), who must also still hold a staff role. Stricter than the rest of this list because it writes new objects to the bucket, and separate from `requireAdmin` so an upload grant never carries delete.
 
 **Critical invariant:** an S3 copy resets `LastModified`, which the delta 30-day window reads. The move endpoint preserves the original availability date in `videometas.uploadedAt`, and every access-window check prefers that override over S3 `LastModified` (via `getVideoOverrides` in `server/utils/videoMeta.ts`). Any new endpoint that calls `checkVideoAccess` must do the same.
 
@@ -163,7 +163,7 @@ browser ──presigned PUT per part──> S3        (bytes; bypasses the tunne
    └────create/sign/complete────> Nitro       (JSON only; a few hundred bytes)
 ```
 
-Endpoints, all under `server/api/admin/uploads/` and all `requireAdmin`:
+Endpoints, all under `server/api/admin/uploads/` and all `requireUploader`:
 
 | Route | Does |
 | --- | --- |

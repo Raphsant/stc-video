@@ -4,9 +4,9 @@ const mobileMenuOpen = ref(false)
 
 const { loggedIn, user, clear: clearSession } = useUserSession()
 const canManage = computed(() => isContentManager(user.value?.roles))
-// Uploading writes to the bucket, so it sits behind the stricter admin gate
-// (matched on role ID) rather than the staff one.
-const canUpload = computed(() => isAdmin(user.value?.roleIds))
+// Uploading writes to the bucket, so it sits behind its own stricter gate
+// (admins by role ID, plus allowlisted user IDs) rather than the staff one.
+const canUpload = computed(() => canUploadVideos(user.value))
 
 // Empty when signed out: every destination behind it just bounces back to
 // /login through the global auth middleware.

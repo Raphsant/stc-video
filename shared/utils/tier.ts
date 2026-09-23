@@ -22,6 +22,14 @@ const STAFF_ROLE_KEYS = new Set(['admin', 'mod', 'coach'])
 // collapse a renamed role onto the same key, IDs cannot be spoofed that way.
 export const ADMIN_ROLE_ID = '714214136506220625'
 
+// Individual Discord user IDs granted upload rights on top of the Admin role.
+// Upload only: this does not grant delete or anything else behind isAdmin.
+// Matched on the user ID, which comes from the OAuth-sealed session and cannot
+// be edited by the user the way a display name or role name can.
+const EXTRA_UPLOADER_IDS = new Set([
+  '513723055625994241', // Edu_Trades (Coach)
+])
+
 function normalizeRoleKey(role: string): string {
   return role.toLowerCase().replace(/[^a-z]/g, '')
 }
@@ -38,6 +46,18 @@ export function isAdmin(roleIds: string[] | null | undefined): boolean {
 export function isContentManager(roles: string[] | null | undefined): boolean {
   if (!roles?.length) return false
   return roles.map(normalizeRoleKey).some(k => STAFF_ROLE_KEYS.has(k))
+}
+
+// True when the user may upload videos: every admin, plus the allowlisted IDs
+// above. An allowlisted user must also still hold a staff role, so losing it
+// in Discord revokes upload without a code change. The upload page's folder
+// picker is staff-gated anyway, so a non-staff uploader could not use it.
+export function canUploadVideos(
+  user: { id?: string | null; roles?: string[] | null; roleIds?: string[] | null } | null | undefined,
+): boolean {
+  if (!user) return false
+  if (isAdmin(user.roleIds)) return true
+  return !!user.id && EXTRA_UPLOADER_IDS.has(user.id) && isContentManager(user.roles)
 }
 
 // Resolve a user's tier from their roles. Returns null when the user holds

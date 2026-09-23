@@ -1,16 +1,17 @@
 import { AbortMultipartUploadCommand } from '@aws-sdk/client-s3'
-import { requireAdmin } from '~~/server/utils/authz'
+import { requireUploader } from '~~/server/utils/authz'
 import { createS3Client, isNotFound } from '~~/server/utils/s3'
 import { assertUploadKey } from '~~/server/utils/videoKeys'
 
-// Admin-only: discard a multipart upload and its already-uploaded parts.
+// Uploaders only (admins + allowlist, see canUploadVideos): discard a
+// multipart upload and its already-uploaded parts.
 // Body: { key, uploadId }
 //
 // Idempotent — the client may abort an upload S3 has already dropped, so a
 // missing upload is a success, not an error.
 
 export default defineEventHandler(async (event) => {
-  await requireAdmin(event)
+  await requireUploader(event)
 
   const body = await readBody<{ key?: string; uploadId?: string }>(event)
   const key = assertUploadKey(body?.key ?? '')

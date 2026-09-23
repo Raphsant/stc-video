@@ -1,9 +1,10 @@
 import { CompleteMultipartUploadCommand, HeadObjectCommand } from '@aws-sdk/client-s3'
-import { requireAdmin } from '~~/server/utils/authz'
+import { requireUploader } from '~~/server/utils/authz'
 import { createS3Client } from '~~/server/utils/s3'
 import { assertUploadKey } from '~~/server/utils/videoKeys'
 
-// Admin-only: assemble the parts the browser uploaded into the final object.
+// Uploaders only (admins + allowlist, see canUploadVideos): assemble the parts
+// the browser uploaded into the final object.
 // Body: { key, uploadId, parts: [{ partNumber, etag }], size }
 //
 // A failure here leaves the multipart upload open on purpose, so the client can
@@ -11,7 +12,7 @@ import { assertUploadKey } from '~~/server/utils/videoKeys'
 // by the bucket's AbortIncompleteMultipartUpload lifecycle rule.
 
 export default defineEventHandler(async (event) => {
-  await requireAdmin(event)
+  await requireUploader(event)
 
   const body = await readBody<{
     key?: string

@@ -1,26 +1,28 @@
 import { UploadPartCommand } from '@aws-sdk/client-s3'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
-import { requireAdmin } from '~~/server/utils/authz'
+import { requireUploader } from '~~/server/utils/authz'
 import { createS3Client } from '~~/server/utils/s3'
 import { assertUploadKey } from '~~/server/utils/videoKeys'
 
-// Admin-only: presign a batch of UploadPart URLs so the browser can PUT parts
-// straight to S3. Body: { key, uploadId, partNumbers: number[] }
+// Uploaders only (admins + allowlist, see canUploadVideos): presign a batch of
+// UploadPart URLs so the browser can PUT parts straight to S3. Body: { key, uploadId, partNumbers: number[] }
 //
 // The client asks for a window of parts at a time and re-asks for a single part
 // before every retry, so an expired URL, a clock skew and a transient 403 all
 // recover through the same path.
 //
-// No server-side record ties an uploadId to its creator: every caller has
-// already cleared requireAdmin, and admins can move and delete anything in the
-// bucket anyway. The one real hazard is a write landing outside the video
-// namespace, and assertUploadKey closes that.
+// No server-side record ties an uploadId to its creator. Every caller has
+// cleared requireUploader (admins, or an allowlisted user who still holds a
+// staff role), an uploadId is only ever returned to the browser that opened it,
+// and S3 binds it to the one key create picked as free — so a signed part can
+// never overwrite an existing video. The one real hazard is a write landing
+// outside the video namespace, and assertUploadKey closes that.
 
 const MAX_BATCH = 100
 const URL_TTL_SECONDS = 3600 // matches the CloudFront signing convention
 
 export default defineEventHandler(async (event) => {
-  await requireAdmin(event)
+  await requireUploader(event)
 
   const body = await readBody<{ key?: string; uploadId?: string; partNumbers?: number[] }>(event)
   const key = assertUploadKey(body?.key ?? '')

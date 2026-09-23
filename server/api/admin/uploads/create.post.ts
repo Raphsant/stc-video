@@ -1,10 +1,11 @@
 import { CreateMultipartUploadCommand, HeadObjectCommand, type S3Client } from '@aws-sdk/client-s3'
-import { requireAdmin } from '~~/server/utils/authz'
+import { requireUploader } from '~~/server/utils/authz'
 import { createS3Client, isNotFound } from '~~/server/utils/s3'
 import { MAX_KEY_LENGTH, assertUploadFileName, normalizeDestPrefix } from '~~/server/utils/videoKeys'
 import { videoContentType } from '~~/shared/utils/videoExt'
 
-// Admin-only: open a multipart upload and tell the browser how to slice the file.
+// Uploaders only (admins + allowlist, see canUploadVideos): open a multipart
+// upload and tell the browser how to slice the file.
 // Body: { destPrefix: string, fileName: string, size: number }
 //
 // The bytes never pass through this server. The site sits behind a Cloudflare
@@ -56,7 +57,7 @@ async function findFreeKey(s3: S3Client, bucket: string, prefix: string, fileNam
 }
 
 export default defineEventHandler(async (event) => {
-  await requireAdmin(event)
+  await requireUploader(event)
 
   const body = await readBody<{ destPrefix?: string; fileName?: string; size?: number }>(event)
   const destPrefix = normalizeDestPrefix(body?.destPrefix ?? '')
