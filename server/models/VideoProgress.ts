@@ -19,6 +19,12 @@ export const videoProgress = defineMongooseModel({
             type: Number,
             default: 0,
         },
+        // Set the first time the video is played to the end; never cleared.
+        // What a course shows as a finished lesson.
+        completedAt: {
+            type: Date,
+            default: null,
+        },
     },
     options: {timestamps: true},
     hooks(schema) {

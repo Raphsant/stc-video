@@ -3,7 +3,16 @@ const { user, clear: clearSession } = useUserSession()
 
 useSeoMeta({ title: 'Perfil' })
 
-const tier = computed(() => tierMeta(resolveGroup(user.value?.roles)))
+const tier = computed(() => tierMeta(resolveGroup(user.value?.roles), user.value?.courses?.length ?? 0))
+const library = computed(() => hasLibrary(user.value))
+
+// Courses bought in stc-billing. A member sees every course without buying,
+// so this section is only about purchases.
+const { data: courses } = await useFetch('/api/courses', { default: () => [] })
+const purchased = computed(() => (user.value?.courses ?? []).map(grant => ({
+  ...grant,
+  title: courses.value.find(c => c.slug === grant.slug)?.title ?? grant.slug,
+})))
 
 const { data: history } = await useFetch('/api/progress/history')
 
@@ -11,11 +20,7 @@ function videoName(key: string) {
   return key.split('/').pop()?.replace(/\.[^/.]+$/, '') ?? key
 }
 
-const avatarUrl = computed(() => {
-  if (!user.value?.id) return undefined
-  const idx = Number(BigInt(user.value.id) % 5n)
-  return `https://cdn.discordapp.com/embed/avatars/${idx}.png`
-})
+const avatarUrl = computed(() => defaultAvatarUrl(user.value))
 
 async function logout() {
   await $fetch('/api/auth/logout', { method: 'POST' })
@@ -41,11 +46,11 @@ async function logout() {
           class="h-20 w-20 shrink-0 rounded-full ring-1 ring-gold/40"
         >
         <div class="min-w-0">
-          <p class="stc-eyebrow mb-3">Miembro</p>
+          <p class="stc-eyebrow mb-3">{{ library ? 'Miembro' : 'Alumno' }}</p>
           <h1 class="truncate font-display text-4xl font-extrabold uppercase leading-none tracking-tight text-chalk sm:text-5xl">
             {{ user.username }}
           </h1>
-          <p class="mt-3 truncate font-mono text-xs text-ash">{{ user.id }}</p>
+          <p class="mt-3 truncate font-mono text-xs text-ash">{{ discordIdOf(user) ?? user.email }}</p>
         </div>
       </div>
     </section>
@@ -66,8 +71,30 @@ async function logout() {
       </div>
     </section>
 
+    <!-- Purchased courses -->
+    <section v-if="purchased.length" v-reveal class="mb-14">
+      <SectionHeading title="Mis cursos" :count="purchased.length" />
+      <div class="divide-y divide-hair overflow-hidden rounded-xl border border-hair bg-card">
+        <NuxtLink
+          v-for="course in purchased"
+          :key="course.slug"
+          :to="coursePath(course.slug)"
+          class="group flex items-center justify-between gap-4 px-5 py-4 transition hover:bg-raised"
+        >
+          <span class="flex min-w-0 items-center gap-3">
+            <UIcon name="i-lucide-graduation-cap" class="h-4 w-4 shrink-0 text-gold-dark transition group-hover:text-gold" />
+            <span class="truncate text-sm text-chalk transition group-hover:text-gold">{{ course.title }}</span>
+          </span>
+          <span class="shrink-0 text-[11px] uppercase tracking-wider text-ash">
+            <template v-if="course.endsAt">Hasta el {{ formatDay(course.endsAt) }}</template>
+            <template v-else>De por vida</template>
+          </span>
+        </NuxtLink>
+      </div>
+    </section>
+
     <!-- Roles -->
-    <section v-reveal class="mb-14">
+    <section v-if="library" v-reveal class="mb-14">
       <SectionHeading title="Roles" :count="user.roles?.length ?? 0" />
       <div v-if="user.roles?.length" class="flex flex-wrap gap-2">
         <span
@@ -86,7 +113,7 @@ async function logout() {
         <NuxtLink
           v-for="item in history"
           :key="item.videoKey"
-          :to="videoPath(item.videoKey)"
+          :to="library ? videoPath(item.videoKey) : '/cursos'"
           class="group flex items-center justify-between gap-4 px-5 py-4 transition hover:bg-raised"
         >
           <span class="flex min-w-0 items-center gap-3">
@@ -103,7 +130,7 @@ async function logout() {
 
     <div class="flex flex-wrap gap-3">
       <UButton
-        to="/"
+        :to="library ? '/' : '/cursos'"
         variant="outline"
         color="neutral"
         icon="i-lucide-arrow-left"

@@ -275,6 +275,14 @@ function discard() {
       <p class="mt-4 max-w-xl text-sm text-ash">
         Controla qué carpetas y qué antigüedad de videos ve cada rol.
       </p>
+      <UButton
+        to="/admin/cursos"
+        color="neutral"
+        variant="outline"
+        icon="i-lucide-graduation-cap"
+        label="Cursos"
+        class="mt-6 font-semibold uppercase tracking-wider"
+      />
       <div class="stc-rule mt-8" />
     </header>
 

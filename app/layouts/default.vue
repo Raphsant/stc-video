@@ -10,10 +10,19 @@ const canUpload = computed(() => canUploadVideos(user.value))
 
 // Empty when signed out: every destination behind it just bounces back to
 // /login through the global auth middleware.
+// A course buyer (no member tier) gets their courses and nothing of the library.
+const library = computed(() => hasLibrary(user.value))
+const home = computed(() => (loggedIn.value && !library.value ? '/cursos' : '/'))
+
 const nav = computed(() => loggedIn.value
   ? [
-      { to: '/', label: 'Inicio', icon: 'i-lucide-home' },
-      { to: '/all', label: 'Todo', icon: 'i-lucide-layout-grid' },
+      ...(library.value
+        ? [
+            { to: '/', label: 'Inicio', icon: 'i-lucide-home' },
+            { to: '/all', label: 'Todo', icon: 'i-lucide-layout-grid' },
+          ]
+        : []),
+      { to: '/cursos', label: 'Cursos', icon: 'i-lucide-graduation-cap' },
       ...(canUpload.value ? [{ to: '/upload', label: 'Subir', icon: 'i-lucide-upload' }] : []),
       ...(canManage.value ? [{ to: '/admin', label: 'Admin', icon: 'i-lucide-shield' }] : []),
     ]
@@ -24,13 +33,9 @@ function isActive(to: string) {
   return to === '/' ? route.path === '/' : route.path.startsWith(to)
 }
 
-const avatarUrl = computed(() => {
-  if (!user.value?.id) return undefined
-  const idx = Number(BigInt(user.value.id) % 5n)
-  return `https://cdn.discordapp.com/embed/avatars/${idx}.png`
-})
+const avatarUrl = computed(() => defaultAvatarUrl(user.value))
 
-const tier = computed(() => tierMeta(resolveGroup(user.value?.roles)))
+const tier = computed(() => tierMeta(resolveGroup(user.value?.roles), user.value?.courses?.length ?? 0))
 
 // Close the mobile sheet on navigation — the route changes under it otherwise
 // and it stays open over the new page.
@@ -56,7 +61,7 @@ async function logout() {
     <header class="sticky top-0 z-50 border-b border-hair bg-black/85 backdrop-blur-xl">
       <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div class="flex h-16 items-center justify-between gap-4">
-          <NuxtLink to="/" class="group flex items-center gap-3" aria-label="Stocks Trading Club — Inicio">
+          <NuxtLink :to="home" class="group flex items-center gap-3" aria-label="Stocks Trading Club — Inicio">
             <AppLogo height="h-9" />
             <span class="hidden border-l border-hair pl-3 text-[10px] font-semibold uppercase tracking-[0.28em] text-ash transition group-hover:text-gold sm:inline">
               Videoteca
@@ -92,6 +97,9 @@ async function logout() {
                   :alt="user?.username"
                   class="h-7 w-7 rounded-full ring-1 ring-hair"
                 >
+                <span v-else class="grid h-7 w-7 place-items-center rounded-full bg-gold-bg text-gold ring-1 ring-hair">
+                  <UIcon name="i-lucide-user" class="h-3.5 w-3.5" />
+                </span>
                 <span class="flex flex-col leading-none">
                   <span class="text-xs font-medium text-chalk transition group-hover:text-gold">{{ user?.username }}</span>
                   <span class="mt-0.5 text-[9px] font-semibold uppercase tracking-[0.18em] text-gold-dark">{{ tier.label }}</span>
@@ -107,8 +115,7 @@ async function logout() {
             </template>
             <UButton
               v-else
-              to="/auth/discord"
-              external
+              to="/login"
               color="primary"
               icon="i-lucide-log-in"
               label="Iniciar sesión"
@@ -168,11 +175,10 @@ async function logout() {
           </template>
           <UButton
             v-else
-            to="/auth/discord"
-            external
+            to="/login"
             color="primary"
             icon="i-lucide-log-in"
-            label="Iniciar sesión con Discord"
+            label="Iniciar sesión"
             block
             class="mt-1 font-semibold uppercase tracking-wider"
           />

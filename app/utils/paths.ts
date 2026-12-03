@@ -26,3 +26,13 @@ export function folderPath(prefix: string): string {
   if (!clean) return '/'
   return '/folders/' + clean.split('/').map(encodeURIComponent).join('/')
 }
+
+/** `/cursos/[slug]` — a course's page. */
+export function coursePath(slug: string): string {
+  return '/cursos/' + encodeURIComponent(slug)
+}
+
+/** `/cursos/[slug]/[...lesson]` — one lesson, its S3 key split like videoPath. */
+export function lessonPath(slug: string, key: string): string {
+  return coursePath(slug) + '/' + key.split('/').map(encodeURIComponent).join('/')
+}
