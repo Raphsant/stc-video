@@ -63,6 +63,47 @@ stc-video/
 - User's Discord roles are synced to MongoDB on login and mapped to access groups
 - Session stored server-side; `discordId` is the canonical user identifier
 
+### Second way in: "Entrar con correo" (stc-billing accounts)
+
+Someone who bought a course has an email + password account in stc-billing and may have no Discord.
+They sign in through billing; this app never sees a password.
+
+1. `/auth/billing` stores a random `state` cookie and redirects to `<billing>/sso/video?state=…`.
+2. Billing (after its own login if needed) redirects back to `/auth/billing/callback?code=…&state=…`.
+3. The callback checks `state`, then trades the code server to server (`exchangeSsoCode` in
+   `server/utils/billing.ts`, `x-api-key`) for `{ customerId, discordId, email, name, courses }`.
+
+Rules that are easy to break:
+
+- **`user.id` is not always a Discord id.** It is the Discord id when one is known, else
+  `c_<customerId>`. Use `discordIdOf(user)` (`shared/utils/identity.ts`); never `BigInt(user.id)`.
+- A billing account with Discord connected is the same person under either login: same id, same
+  watch progress (`adoptProgress` moves rows from `c_<customerId>` the first time both ids are seen).
+- An email login carries the member tier of the connected Discord but **never a staff role or role
+  id** (`memberRolesOnly`): managing, uploading and deleting need a Discord login.
+- `server/middleware/sessionRefresh.ts` re-reads Discord roles daily and purchased courses every
+  10 minutes. That refresh is the only way a refund, an expiry or a billing password reset reaches
+  an open session, so do not lengthen it casually. Billing is never called from the client.
+- Leaving the Discord server ends a Discord-only session; a session with a billing customer keeps
+  its courses and only loses the tier.
+
+## Courses
+
+A course (`server/models/Course.ts`) is an ordered list of lessons in modules. Lessons are ordinary
+S3 videos; the course only names their keys. `slug` is what stc-billing's product points at
+(`services.video_course_slug`) and never changes.
+
+- A lesson of a **published** course is open to every member tier and to whoever bought that course
+  (`session.user.courses`), and to nobody else. `checkVideoAccess()` decides this before the folder
+  and window rules; pass it `courseSlug` from `getLessonIndex()` and `owned: user.courses`.
+- A video is a lesson of at most one published course (enforced on save).
+- Someone with no member tier gets `/cursos` and `/me` only: the library endpoints return nothing
+  for them and the route middleware keeps them out (`hasLibrary`).
+- To keep course videos out of the member library, hide their folder with a folder rule blocked for
+  both tiers. Members still reach them through the course.
+- Staff edit courses at `/admin/cursos` (`/api/admin/courses/*`). Moving a video re-keys its lesson.
+- A lesson is completed when it plays to the end (`VideoProgress.completedAt`, never cleared).
+
 ## Access Control Model
 
 Two-tier system based on Discord roles:
@@ -223,7 +264,9 @@ NUXT_OAUTH_DISCORD_CLIENT_SECRET=...
 NUXT_SESSION_PASSWORD=...      # random 32+ char string
 
 # MongoDB
-MONGODB_URI=mongodb+srv://...
+NUXT_MONGOOSE_URI=mongodb+srv://...
+NUXT_BILLING_API_KEY=            # same value as stc-billing's NUXT_VIDEO_API_KEY
+NUXT_PUBLIC_BILLING_URL=         # origin of stc-billing, e.g. https://stockstradingclub.app
 MONGODB_DB=stc-video
 ```
 

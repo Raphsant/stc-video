@@ -30,6 +30,8 @@ export default defineNuxtConfig({
     //   NUXT_OAUTH_DISCORD_CLIENT_ID -> oauth.discord.clientId   (etc.)
     //   NUXT_BOT_API_URL             -> botApiUrl
     //   NUXT_BOT_API_KEY             -> botApiKey
+    //   NUXT_BILLING_API_KEY         -> billingApiKey
+    //   NUXT_PUBLIC_BILLING_URL      -> public.billingUrl
     // The keys only need to exist here (empty defaults) for the override to apply.
     runtimeConfig: {
         awsRegion: '',
@@ -44,6 +46,10 @@ export default defineNuxtConfig({
         // role sync is skipped entirely and roles fall back to MongoDB.
         botApiUrl: '',
         botApiKey: '',
+        // The key stc-billing checks on /api/video/** (its NUXT_VIDEO_API_KEY).
+        // Server-only. Left empty, "Entrar con correo" and purchased courses
+        // are off and the site works on Discord roles alone.
+        billingApiKey: '',
         oauth: {
             discord: {
                 clientId: '',
@@ -53,6 +59,9 @@ export default defineNuxtConfig({
         },
         public: {
             cloudfrontDomain: '',
+            // Origin of stc-billing (NUXT_PUBLIC_BILLING_URL): where email
+            // logins are sent and where a course is bought.
+            billingUrl: '',
         },
     },
     // Nearly every response is per-user: API responses carry session-dependent

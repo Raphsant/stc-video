@@ -27,7 +27,14 @@ export default defineEventHandler(async (event) => {
     // hidden from both tiers are exactly the admin-only ones.
     const decision: AccessDecision = isAdmin(user.roleIds)
       ? { allowed: true }
-      : checkVideoAccess({ group, key, uploadedAt, rules: await getAccessRules() })
+      : checkVideoAccess({
+          group,
+          key,
+          uploadedAt,
+          rules: await getAccessRules(),
+          courseSlug: (await getLessonIndex()).get(key),
+          owned: user.courses,
+        })
 
     return {
       key,

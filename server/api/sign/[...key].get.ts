@@ -39,6 +39,8 @@ export default defineEventHandler(async (event) => {
       key,
       uploadedAt: override?.uploadedAt ?? uploadedAt,
       rules: await getAccessRules(),
+      courseSlug: (await getLessonIndex()).get(key),
+      owned: user.courses,
     })
     if (!decision.allowed) {
       throw createError({

@@ -48,15 +48,26 @@ export default defineOAuthDiscordEventHandler({
       DiscordUser.findByIdAndUpdate(discordId, { roles } as any).catch(() => {})
     }
 
+    // Courses bought in stc-billing with an account connected to this Discord.
+    // Billing being down, or not knowing this person, just means none for now:
+    // the refresh middleware asks again.
+    const billing = await fetchBillingAccess({ discordId })
+    const customer = billing && billing !== 'not_found' ? billing : null
+    if (customer) await adoptProgress(customerSessionId(customer.customerId), discordId)
+
     // replace, not set: setUserSession merges through defu, which concatenates
     // arrays — re-logging in with fewer roles would keep the old ones.
     await replaceUserSession(event, {
       user: {
         id: discordId,
+        via: 'discord',
         username: String(record.username),
         roles,
         roleIds,
         rolesSyncedAt,
+        ...(customer ? { customerId: customer.customerId, email: customer.email } : {}),
+        courses: customer?.courses ?? [],
+        coursesSyncedAt: billing === null ? 0 : Date.now(),
       },
     })
 

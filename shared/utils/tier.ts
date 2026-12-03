@@ -70,8 +70,19 @@ export function resolveGroup(roles: string[] | null | undefined): AccessGroup | 
   return null
 }
 
+// Whether the member library (home, folders, "Todo") is for this session.
+// Someone who only bought a course has no tier: they get their courses and the
+// library is neither listed nor linked.
+export function hasLibrary(
+  user: { roles?: string[] | null; roleIds?: string[] | null } | null | undefined,
+): boolean {
+  return !!resolveGroup(user?.roles) || isAdmin(user?.roleIds)
+}
+
 // Presentation metadata for a resolved tier — used by the profile UI.
-export function tierMeta(group: AccessGroup | null): {
+// `courses` is how many courses the session bought: with no tier but a course,
+// the account is a course buyer, not an account "without a plan".
+export function tierMeta(group: AccessGroup | null, courses = 0): {
   label: string
   description: string
   color: 'warning' | 'primary' | 'neutral'
@@ -93,6 +104,14 @@ export function tierMeta(group: AccessGroup | null): {
         icon: 'i-lucide-clock',
       }
     default:
+      if (courses > 0) {
+        return {
+          label: 'Curso',
+          description: 'Tu cuenta tiene acceso a los cursos que compraste.',
+          color: 'primary',
+          icon: 'i-lucide-graduation-cap',
+        }
+      }
       return {
         label: 'Sin plan',
         description: 'Tu cuenta no tiene un plan activo. Contacta al equipo de STC.',

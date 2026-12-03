@@ -14,6 +14,10 @@ export default defineEventHandler(async (event) => {
   // single-tier blocks and window locks stay visible as locked upsell cards
   // — see isFolderHiddenFromMembers.
   const admin = isAdmin(user.roleIds)
+  // The library is for members. Someone who only bought a course has no tier:
+  // they get their courses (/api/courses) and nothing is listed here.
+  if (!group && !admin) return { prefix, folders: [], videos: [] }
+  const lessons = await getLessonIndex()
 
   const s3 = new S3Client({
     region: config.awsRegion,
@@ -52,7 +56,7 @@ export default defineEventHandler(async (event) => {
     const uploadedAt = overrides.get(obj.Key!)?.uploadedAt ?? obj.LastModified?.getTime() ?? null
     const decision: AccessDecision = admin
       ? { allowed: true }
-      : checkVideoAccess({ group, key: obj.Key!, uploadedAt, rules })
+      : checkVideoAccess({ group, key: obj.Key!, uploadedAt, rules, courseSlug: lessons.get(obj.Key!), owned: user.courses })
     return {
       key: obj.Key!,
       name: obj.Key!.slice(prefix.length).replace(/\.[^/.]+$/, ''),

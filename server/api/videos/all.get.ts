@@ -21,6 +21,10 @@ export default defineEventHandler(async (event) => {
   // — see isFolderHiddenFromMembers. Filtering happens before grouping so
   // the per-folder counts don't betray hidden videos.
   const admin = isAdmin(user.roleIds)
+  // The library is for members. Someone who only bought a course has no tier:
+  // they get their courses (/api/courses) and nothing is listed here.
+  if (!group && !admin) return { total: 0, groups: [] }
+  const lessons = await getLessonIndex()
   const s3 = new S3Client({
     region: config.awsRegion,
     credentials: {
@@ -82,7 +86,7 @@ export default defineEventHandler(async (event) => {
         const uploadedAt = overrides.get(v.key)?.uploadedAt ?? lastModified ?? null
         const decision: AccessDecision = admin
           ? { allowed: true }
-          : checkVideoAccess({ group, key: v.key, uploadedAt, rules })
+          : checkVideoAccess({ group, key: v.key, uploadedAt, rules, courseSlug: lessons.get(v.key), owned: user.courses })
         return {
           ...v,
           name: overrides.get(v.key)?.displayName ?? v.name,

@@ -24,3 +24,8 @@ export function formatTimestamp(seconds: number): string {
     ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
     : `${m}:${String(s).padStart(2, '0')}`
 }
+
+/** "3 de diciembre de 2027" — for the day a purchase ends. A fixed zone, so server and browser render the same day. */
+export function formatDay(iso: string): string {
+  return new Date(iso).toLocaleDateString('es-US', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Chicago' })
+}

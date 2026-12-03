@@ -8,6 +8,7 @@ import {
   S3Client,
   UploadPartCopyCommand,
 } from '@aws-sdk/client-s3'
+import { Course } from '~~/server/models/Course'
 import { VideoMeta } from '~~/server/models/VideoMeta'
 import { videoProgress } from '~~/server/models/VideoProgress'
 import { createS3Client, isNotFound } from '~~/server/utils/s3'
@@ -200,6 +201,19 @@ export default defineEventHandler(async (event) => {
     await videoProgress.updateMany({ videoKey: key } as any, { $set: { videoKey: destKey } })
   } catch {
     warnings.push('No se pudo migrar el historial de reproducción')
+  }
+
+  // A lesson is its S3 key: a course that lists this video must follow it, or
+  // the lesson would point at nothing (and the moved file would stop being one).
+  try {
+    await Course.updateMany(
+      { 'modules.lessons.s3Key': key } as any,
+      { $set: { 'modules.$[].lessons.$[lesson].s3Key': destKey } } as any,
+      { arrayFilters: [{ 'lesson.s3Key': key }] },
+    )
+    invalidateCoursesCache()
+  } catch {
+    warnings.push('No se pudo actualizar el curso que incluye este video')
   }
 
   // 5. Delete the original last. A failure here leaves a duplicate, not a loss.

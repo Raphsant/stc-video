@@ -10,6 +10,11 @@
 // getAccessRules() and pass them to checkVideoAccess(). Without rules the
 // defaults below apply.
 //
+// Courses are the one exception to "tier decides": a video that is a lesson
+// of a published course (server/utils/courses.ts) is open to every member
+// tier and to whoever bought that course in stc-billing, and the folder and
+// window rules do not apply to it.
+//
 // Enforcement is server-side: the listing endpoints mark inaccessible
 // videos as `locked` (url: null) for upsell UI, and the URL-signing
 // endpoints hard-deny. Never trust the client to filter.
@@ -17,10 +22,12 @@
 // The canonical role->tier logic lives in shared/utils/tier.ts (shared with
 // the client). We re-export it here because Nitro's server auto-import resolves
 // `resolveGroup` to this util, not to shared/.
+import type { CourseGrant } from '../../shared/utils/identity'
+import { ownsCourse } from '../../shared/utils/identity'
 import type { AccessGroup } from '../../shared/utils/tier'
 export { resolveGroup, isContentManager, isAdmin, canUploadVideos, ADMIN_ROLE_ID, type AccessGroup } from '../../shared/utils/tier'
 
-export type LockReason = 'no-group' | 'folder' | 'window'
+export type LockReason = 'no-group' | 'folder' | 'window' | 'course'
 
 // A folder restriction: any S3 key under `prefix` is denied for groups
 // mapped to false. Nested rules combine as AND (every matching rule must
@@ -61,16 +68,27 @@ export interface AccessDecision {
 //                parsed from the filename.
 //   rules      — admin-editable rules from getAccessRules(); defaults apply
 //                when omitted.
+//   courseSlug — the published course this key is a lesson of, from
+//                getLessonIndex(); null/omitted for an ordinary video.
+//   owned      — the courses the session bought (user.courses).
 export function checkVideoAccess(opts: {
   group: AccessGroup | null
   key: string
   uploadedAt?: number | null
   now?: number
   rules?: AccessRules
+  courseSlug?: string | null
+  owned?: CourseGrant[] | null
 }): AccessDecision {
   const { group, key } = opts
   const rules = opts.rules ?? DEFAULT_ACCESS_RULES
   const now = opts.now ?? Date.now()
+
+  // 0. A course lesson: membership or the purchase, nothing else.
+  if (opts.courseSlug) {
+    if (group || ownsCourse(opts.owned, opts.courseSlug, now)) return { allowed: true }
+    return { allowed: false, reason: 'course' }
+  }
 
   if (!group) return { allowed: false, reason: 'no-group' }
 

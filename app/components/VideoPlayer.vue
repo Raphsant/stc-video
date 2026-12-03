@@ -9,6 +9,10 @@ const props = defineProps({
   videoKey: String,
 })
 
+// 'ended' fires after the progress is saved as completed, so a course page
+// can refresh its checkmarks or move on to the next lesson.
+const emit = defineEmits(['ended'])
+
 const { user } = useUserSession()
 
 const player = ref(null)
@@ -29,11 +33,15 @@ function onPause() {
   })
 }
 
-function onEnded() {
-  $fetch(`/api/progress/${encodeURIComponent(props.videoKey)}`, {
-    method: 'PUT',
-    body: { timestamp: 0, duration: duration.value },
-  })
+async function onEnded() {
+  try {
+    await $fetch(`/api/progress/${encodeURIComponent(props.videoKey)}`, {
+      method: 'PUT',
+      body: { timestamp: 0, duration: duration.value, completed: true },
+    })
+  } finally {
+    emit('ended')
+  }
 }
 </script>
 
@@ -55,7 +63,7 @@ function onEnded() {
       </media-player>
     </ClientOnly>
     <div v-if="user" class="watermark" aria-hidden="true">
-      {{ user.username }} · {{ user.id }}
+      {{ user.username }} · {{ discordIdOf(user) ?? user.email ?? user.id }}
     </div>
   </div>
 </template>
